@@ -1,0 +1,2685 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trò Chơi Tìm Đồ Vật - Phiên Bản Chuyên Nghiệp</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            overflow: hidden;
+            color: #fff;
+        }
+
+        #gameContainer {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #gameCanvas {
+            border: 2px solid #0f3460;
+            box-shadow: 0 0 50px rgba(0, 212, 255, 0.3);
+            cursor: pointer;
+            image-rendering: -webkit-optimize-contrast;
+            image-rendering: crisp-edges;
+        }
+
+        #ui {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            pointer-events: none;
+        }
+
+        .ui-panel {
+            background: rgba(15, 52, 96, 0.9);
+            padding: 15px 25px;
+            border-radius: 12px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(0, 212, 255, 0.3);
+            pointer-events: all;
+        }
+
+        .stat {
+            margin: 8px 0;
+            font-size: 16px;
+            display: flex;
+            justify-content: space-between;
+            gap: 15px;
+        }
+
+        .stat-label {
+            color: #94a3b8;
+            font-weight: 500;
+        }
+
+        .stat-value {
+            color: #00d4ff;
+            font-weight: 700;
+        }
+
+        #objectsList {
+            max-width: 300px;
+        }
+
+        .object-item {
+            padding: 8px 12px;
+            margin: 5px 0;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 6px;
+            transition: all 0.3s ease;
+            border-left: 3px solid transparent;
+        }
+
+        .object-item.found {
+            opacity: 0.5;
+            text-decoration: line-through;
+            border-left-color: #00ff88;
+        }
+
+        .object-item.active {
+            border-left-color: #00d4ff;
+            background: rgba(0, 212, 255, 0.1);
+        }
+
+        #controls {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 15px;
+            pointer-events: all;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            background: linear-gradient(135deg, #0f3460 0%, #16213e 100%);
+            border: 2px solid #00d4ff;
+            color: #fff;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .btn:hover {
+            background: linear-gradient(135deg, #16213e 0%, #0f3460 100%);
+            box-shadow: 0 0 20px rgba(0, 212, 255, 0.5);
+            transform: translateY(-2px);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn.hint-btn {
+            border-color: #ffd700;
+            color: #ffd700;
+        }
+
+        .btn.debug-btn {
+            border-color: #ff6b6b;
+            font-size: 12px;
+            padding: 8px 16px;
+        }
+
+        #feedback {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 48px;
+            font-weight: 700;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            text-shadow: 0 0 20px rgba(0, 0, 0, 0.8);
+        }
+
+        #feedback.show {
+            opacity: 1;
+        }
+
+        #feedback.correct {
+            color: #00ff88;
+        }
+
+        #feedback.incorrect {
+            color: #ff6b6b;
+        }
+
+        .combo {
+            position: absolute;
+            top: 40%;
+            right: 10%;
+            font-size: 24px;
+            font-weight: 700;
+            color: #ffd700;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            pointer-events: none;
+        }
+
+        .combo.show {
+            opacity: 1;
+        }
+
+        #spotlight {
+            position: absolute;
+            width: 200px;
+            height: 200px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(255, 215, 0, 0.3) 0%, transparent 70%);
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.5s ease;
+        }
+
+        #spotlight.active {
+            opacity: 1;
+        }
+
+        .loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 24px;
+            color: #00d4ff;
+        }
+
+        .level-complete {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.95);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            gap: 20px;
+            z-index: 1000;
+            overflow-y: auto;
+            padding: 40px 20px;
+        }
+
+        .level-complete.show {
+            display: flex;
+        }
+
+        .level-complete h2 {
+            font-size: 48px;
+            color: #00ff88;
+            text-shadow: 0 0 30px rgba(0, 255, 136, 0.5);
+            margin-bottom: 10px;
+        }
+
+        .level-stats {
+            background: rgba(15, 52, 96, 0.8);
+            padding: 30px;
+            border-radius: 12px;
+            border: 2px solid #00d4ff;
+            margin-bottom: 20px;
+        }
+
+        .level-stat-item {
+            font-size: 20px;
+            margin: 10px 0;
+            display: flex;
+            justify-content: space-between;
+            gap: 30px;
+        }
+
+        .level-complete .btn {
+            margin-top: 10px;
+            z-index: 1001;
+            position: relative;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+
+        .pulse {
+            animation: pulse 0.5s ease;
+        }
+
+        #progressBar {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            height: 4px;
+            background: #00ff88;
+            transition: width 0.3s ease;
+            box-shadow: 0 0 10px rgba(0, 255, 136, 0.5);
+        }
+
+        .accessibility-toggle {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            display: flex;
+            gap: 10px;
+            flex-direction: column;
+        }
+
+        .toggle-option {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(15, 52, 96, 0.9);
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+        }
+
+        .toggle-option input[type="checkbox"] {
+            cursor: pointer;
+        }
+
+        /* Discount Code Styles */
+        .discount-box {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 25px;
+            border-radius: 15px;
+            margin: 15px 0;
+            border: 3px solid #ffd700;
+            box-shadow: 0 0 30px rgba(255, 215, 0, 0.5);
+            animation: discountPulse 2s infinite;
+            max-width: 450px;
+            width: 90%;
+        }
+
+        @keyframes discountPulse {
+            0%, 100% { box-shadow: 0 0 30px rgba(255, 215, 0, 0.5); }
+            50% { box-shadow: 0 0 50px rgba(255, 215, 0, 0.8); }
+        }
+
+        .discount-icon {
+            font-size: 50px;
+            margin-bottom: 5px;
+            animation: bounce 1s infinite;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        .discount-box h3 {
+            color: #fff;
+            font-size: 20px;
+            margin: 10px 0;
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+        }
+
+        .discount-amount {
+            background: rgba(255, 255, 255, 0.2);
+            padding: 15px;
+            border-radius: 10px;
+            margin: 15px 0;
+            backdrop-filter: blur(10px);
+        }
+
+        .discount-percentage {
+            font-size: 56px;
+            font-weight: 900;
+            color: #ffd700;
+            text-shadow: 0 0 20px rgba(255, 215, 0, 0.8);
+            display: block;
+            line-height: 1;
+        }
+
+        .discount-label {
+            font-size: 16px;
+            color: #fff;
+            font-weight: 600;
+            letter-spacing: 3px;
+            display: block;
+            margin-top: 5px;
+        }
+
+        .discount-code {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 15px;
+            border-radius: 10px;
+            margin: 15px 0;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .discount-code-label {
+            font-size: 13px;
+            color: #666;
+            font-weight: 600;
+        }
+
+        .discount-code-text {
+            font-size: 28px;
+            font-weight: 900;
+            color: #667eea;
+            letter-spacing: 2px;
+            font-family: 'Courier New', monospace;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .copy-code-btn {
+            background: #00d4ff;
+            color: #fff;
+            border: none;
+            padding: 10px 25px;
+            border-radius: 25px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0, 212, 255, 0.4);
+        }
+
+        .copy-code-btn:hover {
+            background: #00b8e6;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0, 212, 255, 0.6);
+        }
+
+        .copy-code-btn:active {
+            transform: translateY(0);
+        }
+
+        .discount-note {
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 13px;
+            margin: 5px 0 0 0;
+            font-style: italic;
+        }
+
+        /* Final Congratulations Screen */
+        .final-congratulations {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 50%, #7e22ce 100%);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+            overflow-y: auto;
+            padding: 20px;
+        }
+
+        .final-congratulations.show {
+            display: flex;
+        }
+
+        .final-content {
+            max-width: 800px;
+            width: 100%;
+            text-align: center;
+            animation: finalSlideIn 0.8s ease-out;
+        }
+
+        @keyframes finalSlideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-50px) scale(0.9);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        .final-fireworks {
+            font-size: 80px;
+            margin-bottom: 20px;
+            animation: fireworksAnimation 2s ease-in-out infinite;
+        }
+
+        @keyframes fireworksAnimation {
+            0%, 100% { transform: scale(1) rotate(0deg); }
+            25% { transform: scale(1.2) rotate(5deg); }
+            75% { transform: scale(1.2) rotate(-5deg); }
+        }
+
+        .final-title {
+            font-size: 72px;
+            font-weight: 900;
+            color: #ffd700;
+            text-shadow: 0 0 30px rgba(255, 215, 0, 0.8),
+                         0 0 60px rgba(255, 215, 0, 0.5);
+            margin: 20px 0;
+            animation: glowPulse 2s ease-in-out infinite;
+        }
+
+        @keyframes glowPulse {
+            0%, 100% { text-shadow: 0 0 30px rgba(255, 215, 0, 0.8), 0 0 60px rgba(255, 215, 0, 0.5); }
+            50% { text-shadow: 0 0 50px rgba(255, 215, 0, 1), 0 0 100px rgba(255, 215, 0, 0.8); }
+        }
+
+        .final-subtitle {
+            font-size: 28px;
+            color: #fff;
+            margin: 15px 0 30px 0;
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+        }
+
+        .final-trophy {
+            font-size: 120px;
+            margin: 30px 0;
+            animation: trophyBounce 1.5s ease-in-out infinite;
+        }
+
+        @keyframes trophyBounce {
+            0%, 100% { transform: translateY(0) rotate(0deg); }
+            25% { transform: translateY(-20px) rotate(-5deg); }
+            75% { transform: translateY(-20px) rotate(5deg); }
+        }
+
+        .final-message {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            padding: 25px;
+            border-radius: 15px;
+            margin: 30px 0;
+            border: 2px solid rgba(255, 215, 0, 0.3);
+        }
+
+        .final-message p {
+            font-size: 20px;
+            color: #fff;
+            margin: 10px 0;
+            line-height: 1.6;
+        }
+
+        .final-codes-container {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 30px;
+            border-radius: 20px;
+            margin: 30px 0;
+            border: 3px solid #ffd700;
+            box-shadow: 0 0 40px rgba(255, 215, 0, 0.4);
+        }
+
+        .final-codes-title {
+            font-size: 28px;
+            color: #ffd700;
+            margin-bottom: 25px;
+            text-shadow: 0 0 20px rgba(255, 215, 0, 0.6);
+        }
+
+        .all-discount-codes {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            margin: 20px 0;
+        }
+
+        .final-code-item {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 15px;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            transition: transform 0.3s ease;
+        }
+
+        .final-code-item:hover {
+            transform: translateX(5px);
+            border-color: #ffd700;
+        }
+
+        .final-code-level {
+            font-size: 16px;
+            color: #fff;
+            font-weight: 600;
+            min-width: 60px;
+        }
+
+        .final-code-percent {
+            font-size: 32px;
+            font-weight: 900;
+            color: #ffd700;
+            text-shadow: 0 0 15px rgba(255, 215, 0, 0.6);
+            min-width: 80px;
+        }
+
+        .final-code-value {
+            font-size: 24px;
+            font-weight: 700;
+            color: #fff;
+            font-family: 'Courier New', monospace;
+            letter-spacing: 2px;
+            flex: 1;
+        }
+
+        .copy-final-code-btn {
+            background: #00d4ff;
+            color: #fff;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            white-space: nowrap;
+        }
+
+        .copy-final-code-btn:hover {
+            background: #00b8e6;
+            transform: scale(1.05);
+        }
+
+        .final-total {
+            background: rgba(255, 215, 0, 0.2);
+            padding: 20px;
+            border-radius: 12px;
+            margin-top: 25px;
+            border: 2px solid #ffd700;
+        }
+
+        .final-total-label {
+            font-size: 22px;
+            color: #fff;
+            font-weight: 600;
+            margin-right: 15px;
+        }
+
+        .final-total-value {
+            font-size: 48px;
+            font-weight: 900;
+            color: #ffd700;
+            text-shadow: 0 0 20px rgba(255, 215, 0, 0.8);
+        }
+
+        .final-actions {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            margin: 40px 0 20px 0;
+            flex-wrap: wrap;
+        }
+
+        .btn-large {
+            padding: 18px 40px;
+            font-size: 20px;
+            min-width: 200px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #00ff88 0%, #00d4ff 100%);
+            color: #000;
+            font-weight: 700;
+        }
+
+        .btn-primary:hover {
+            background: linear-gradient(135deg, #00d4ff 0%, #00ff88 100%);
+            transform: translateY(-3px);
+            box-shadow: 0 10px 30px rgba(0, 255, 136, 0.4);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.2);
+            border: 2px solid #fff;
+            color: #fff;
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateY(-3px);
+        }
+
+        .final-thank {
+            font-size: 24px;
+            color: #fff;
+            margin: 30px 0;
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+        }
+
+        @media (max-width: 768px) {
+            .final-title { font-size: 48px; }
+            .final-subtitle { font-size: 20px; }
+            .final-trophy { font-size: 80px; }
+            .final-code-item {
+                flex-direction: column;
+                text-align: center;
+            }
+            .final-code-value { font-size: 20px; }
+            .btn-large { min-width: 150px; font-size: 16px; }
+        }
+    </style>
+</head>
+<body>
+
+<style>
+    /* Loading Screen */
+    .game-loading {
+        position: fixed;
+        top: 0; left: 0; right: 0; bottom: 0;
+        background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        z-index: 999999;
+        font-family: 'Segoe UI', Arial, sans-serif;
+    }
+    .game-loading h1 {
+        color: #00d4ff;
+        font-size: 32px;
+        margin-bottom: 30px;
+        text-shadow: 0 0 20px rgba(0,212,255,0.5);
+    }
+    .game-loading .spinner {
+        width: 60px;
+        height: 60px;
+        border: 5px solid rgba(0,212,255,0.2);
+        border-top-color: #00d4ff;
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+    }
+    @keyframes spin {
+        to { transform: rotate(360deg); }
+    }
+    .game-loading p {
+        color: #94a3b8;
+        margin-top: 20px;
+        font-size: 16px;
+    }
+    .fade-out {
+        animation: fadeOut 0.5s forwards;
+    }
+    @keyframes fadeOut {
+        to { opacity: 0; }
+    }
+</style>
+
+<div class="game-loading" id="gameLoadingScreen">
+    <h1>🎮 Game Tìm Đồ Vật</h1>
+    <div class="spinner"></div>
+    <p>⏳ Đang tải game...</p>
+</div>
+
+<script>
+// Hide loading screen when page is fully loaded
+window.addEventListener('load', function() {
+    setTimeout(function() {
+        var loading = document.getElementById('gameLoadingScreen');
+        if (loading) {
+            loading.classList.add('fade-out');
+            setTimeout(function() {
+                loading.style.display = 'none';
+            }, 500);
+        }
+    }, 1000);
+});
+</script>
+
+    <div id="gameContainer">
+        <canvas id="gameCanvas"></canvas>
+        
+        <div id="ui">
+            <div class="ui-panel" id="statsPanel">
+                <div class="stat">
+                    <span class="stat-label">Điểm:</span>
+                    <span class="stat-value" id="score">0</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">Thời gian:</span>
+                    <span class="stat-value" id="timer">0:00</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">Combo:</span>
+                    <span class="stat-value" id="combo">×1</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">Gợi ý:</span>
+                    <span class="stat-value" id="hintsLeft">3</span>
+                </div>
+            </div>
+
+            <div class="ui-panel" id="objectsList">
+                <h3 style="margin-bottom: 10px; color: #00d4ff;">
+                    <span id="levelIndicator">Màn 1/3</span> - Tìm các vật phẩm:
+                </h3>
+                <div id="objectsContainer"></div>
+            </div>
+        </div>
+
+        <div class="accessibility-toggle">
+            <div class="toggle-option">
+                <input type="checkbox" id="highContrastToggle">
+                <label for="highContrastToggle">Độ tương phản cao</label>
+            </div>
+            <div class="toggle-option">
+                <input type="checkbox" id="reducedDeceptionToggle">
+                <label for="reducedDeceptionToggle">Giảm độ khó</label>
+            </div>
+            <div class="toggle-option">
+                <input type="checkbox" id="debugToggle">
+                <label for="debugToggle">Chế độ gỡ lỗi</label>
+            </div>
+        </div>
+
+        <div id="controls">
+            <button class="btn hint-btn" id="hintBtn">Dùng gợi ý (Chi phí: 50)</button>
+            <button class="btn" id="pauseBtn">Tạm dừng</button>
+            <button class="btn" id="restartBtn">Chơi lại</button>
+        </div>
+
+        <div id="feedback"></div>
+        <div class="combo" id="comboDisplay"></div>
+        <div id="spotlight"></div>
+        <div id="progressBar" style="width: 0%"></div>
+
+        <div class="level-complete" id="levelComplete">
+            <h2>Hoàn thành màn chơi!</h2>
+            
+            <!-- Mã giảm giá -->
+            <div id="discountCode" class="discount-box" style="display: none;">
+                <div class="discount-icon">🎁</div>
+                <h3>Chúc mừng! Bạn nhận được mã giảm giá!</h3>
+                <div class="discount-amount">
+                    <span class="discount-percentage">10%</span>
+                    <span class="discount-label">GIẢM GIÁ</span>
+                </div>
+                <div class="discount-code">
+                    <span class="discount-code-label">Mã của bạn:</span>
+                    <span class="discount-code-text">GAME10-ABC123</span>
+                    <button class="copy-code-btn" onclick="copyDiscountCode()">📋 Copy</button>
+                </div>
+                <p class="discount-note">Sử dụng mã này để được giảm giá khi mua hàng!</p>
+            </div>
+            
+            <div class="level-stats">
+                <div class="level-stat-item">
+                    <span>Tổng điểm:</span>
+                    <span id="finalScore">0</span>
+                </div>
+                <div class="level-stat-item">
+                    <span>Thời gian:</span>
+                    <span id="finalTime">0:00</span>
+                </div>
+                <div class="level-stat-item">
+                    <span>Độ chính xác:</span>
+                    <span id="accuracy">0%</span>
+                </div>
+                <div class="level-stat-item">
+                    <span>Combo cao nhất:</span>
+                    <span id="maxCombo">×1</span>
+                </div>
+            </div>
+            <button class="btn" id="nextLevelBtn">Màn tiếp theo</button>
+        </div>
+
+        <!-- Màn hình chúc mừng cuối cùng -->
+        <div class="final-congratulations" id="finalCongratulations">
+            <div class="final-content">
+                <div class="final-fireworks">🎆🎉🎊</div>
+                <h1 class="final-title">CHÚC MỪNG!</h1>
+                <h2 class="final-subtitle">Bạn đã hoàn thành tất cả các màn chơi!</h2>
+                
+                <div class="final-trophy">🏆</div>
+                
+                <div class="final-message">
+                    <p>Bạn đã xuất sắc vượt qua 3 màn chơi!</p>
+                    <p>Dưới đây là tất cả mã giảm giá bạn đã nhận được:</p>
+                </div>
+
+                <div class="final-codes-container">
+                    <h3 class="final-codes-title">🎁 CÁC MÃ GIẢM GIÁ CỦA BẠN 🎁</h3>
+                    <div id="allDiscountCodes" class="all-discount-codes">
+                        <!-- Các mã sẽ được thêm động bằng JavaScript -->
+                    </div>
+                    <div class="final-total">
+                        <span class="final-total-label">Tổng tiết kiệm:</span>
+                        <span class="final-total-value">60%</span>
+                    </div>
+                </div>
+
+                <div class="final-actions">
+                    <button class="btn btn-large btn-primary" id="playAgainBtn">
+                        🔄 Chơi Lại Từ Đầu
+                    </button>
+                    <button class="btn btn-large btn-secondary" id="closeGameBtn">
+                        👋 Kết Thúc
+                    </button>
+                </div>
+
+                <p class="final-thank">Cảm ơn bạn đã chơi! ❤️</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================================
+        // KIẾN TRÚC TRÒ CHƠI - GAME TÌM ĐỒ VẬT CHUYÊN NGHIỆP
+        // ============================================================================
+
+        // ============================================================================
+        // 1. CẤU HÌNH & HẰNG SỐ
+        // ============================================================================
+        const CONFIG = {
+            canvas: {
+                width: 1920,
+                height: 1080,
+                targetAspect: 16/9
+            },
+            gameplay: {
+                baseHintCost: 50,
+                hintCostMultiplier: 1.5,
+                misclickPenalty: 10,
+                comboTimeWindow: 3000, // ms
+                comboMultiplier: 0.2, // thưởng 20% mỗi cấp combo
+                hintDuration: 2000, // ms
+                feedbackDuration: 1000, // ms
+                initialHints: 3
+            },
+            difficulty: {
+                easy: {
+                    contrastReduction: 0,
+                    objectDensity: 0.6,
+                    hintAvailability: 1.0,
+                    timePressure: 0
+                },
+                medium: {
+                    contrastReduction: 0.3,
+                    objectDensity: 0.8,
+                    hintAvailability: 0.7,
+                    timePressure: 300 // giây
+                },
+                hard: {
+                    contrastReduction: 0.5,
+                    objectDensity: 1.0,
+                    hintAvailability: 0.5,
+                    timePressure: 180
+                }
+            },
+            rendering: {
+                layers: ['background', 'decorative', 'interactive', 'effects'],
+                enableLighting: true,
+                enableShadows: true
+            }
+        };
+
+        // ============================================================================
+        // 2. CẤU TRÚC DỮ LIỆU
+        // ============================================================================
+
+        /**
+         * HiddenObject - Định nghĩa đồ vật ẩn
+         */
+        class HiddenObject {
+            constructor(config) {
+                this.id = config.id;
+                this.logicalName = config.logicalName;
+                this.visualDescription = config.visualDescription;
+                this.hintDescription = config.hintDescription;
+                this.difficultyLevel = config.difficultyLevel || 1;
+                this.scoreValue = config.scoreValue || 100;
+                this.penaltyOnMistake = config.penaltyOnMistake || 10;
+                this.hitbox = config.hitbox; // Mảng các điểm {x, y} tạo thành đa giác
+                this.revealCondition = config.revealCondition || null;
+                this.fakeVariants = config.fakeVariants || [];
+                this.found = false;
+                this.visible = config.revealCondition ? false : true;
+                this.layer = config.layer || 'interactive';
+            }
+
+            /**
+             * Kiểm tra điểm có nằm trong hitbox không bằng thuật toán ray casting
+             */
+            containsPoint(x, y) {
+                const polygon = this.hitbox;
+                let inside = false;
+                
+                for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+                    const xi = polygon[i].x, yi = polygon[i].y;
+                    const xj = polygon[j].x, yj = polygon[j].y;
+                    
+                    const intersect = ((yi > y) !== (yj > y)) &&
+                        (x < (xj - xi) * (y - yi) / (yj - yi) + xi);
+                    
+                    if (intersect) inside = !inside;
+                }
+                
+                return inside;
+            }
+
+            /**
+             * Lấy hộp giới hạn để tối ưu hóa
+             */
+            getBoundingBox() {
+                const xs = this.hitbox.map(p => p.x);
+                const ys = this.hitbox.map(p => p.y);
+                return {
+                    minX: Math.min(...xs),
+                    maxX: Math.max(...xs),
+                    minY: Math.min(...ys),
+                    maxY: Math.max(...ys)
+                };
+            }
+        }
+
+        /**
+         * FakeObject - Đồ vật giả gây phạt người chơi
+         */
+        class FakeObject {
+            constructor(config) {
+                this.id = config.id;
+                this.hitbox = config.hitbox;
+                this.penaltyValue = config.penaltyValue || 15;
+            }
+
+            containsPoint(x, y) {
+                const polygon = this.hitbox;
+                let inside = false;
+                
+                for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+                    const xi = polygon[i].x, yi = polygon[i].y;
+                    const xj = polygon[j].x, yj = polygon[j].y;
+                    
+                    const intersect = ((yi > y) !== (yj > y)) &&
+                        (x < (xj - xi) * (y - yi) / (yj - yi) + xi);
+                    
+                    if (intersect) inside = !inside;
+                }
+                
+                return inside;
+            }
+        }
+
+        /**
+         * Level - Cấu hình màn chơi hoàn chỉnh
+         */
+        class Level {
+            constructor(config) {
+                this.id = config.id;
+                this.name = config.name;
+                this.difficulty = config.difficulty || 'medium';
+                this.backgroundImage = config.backgroundImage;
+                this.objects = config.objects.map(obj => new HiddenObject(obj));
+                this.fakeObjects = (config.fakeObjects || []).map(obj => new FakeObject(obj));
+                this.timeLimit = config.timeLimit || null;
+                this.targetScore = config.targetScore || 0;
+                this.metadata = config.metadata || {};
+            }
+
+            getUnfoundObjects() {
+                return this.objects.filter(obj => !obj.found && obj.visible);
+            }
+
+            getFoundCount() {
+                return this.objects.filter(obj => obj.found).length;
+            }
+
+            getTotalCount() {
+                return this.objects.length;
+            }
+
+            isComplete() {
+                return this.objects.every(obj => obj.found);
+            }
+        }
+
+        // ============================================================================
+        // 3. QUẢN LÝ TRẠNG THÁI TRÒ CHƠI
+        // ============================================================================
+        class GameStateManager {
+            constructor() {
+                this.state = 'loading'; // loading, playing, paused, complete
+                this.currentLevel = null;
+                this.score = 0;
+                this.timer = 0;
+                this.combo = 1;
+                this.maxCombo = 1;
+                this.lastCorrectTime = 0;
+                this.clicks = 0;
+                this.correctClicks = 0;
+                this.hintsUsed = 0;
+                this.hintsRemaining = CONFIG.gameplay.initialHints;
+                this.currentHintCost = CONFIG.gameplay.baseHintCost;
+                this.accessibility = {
+                    highContrast: false,
+                    reducedDeception: false
+                };
+                this.debugMode = false;
+            }
+
+            setState(newState) {
+                this.state = newState;
+                this.onStateChange(newState);
+            }
+
+            onStateChange(state) {
+                console.log(`Trạng thái chuyển sang: ${state}`);
+            }
+
+            addScore(points) {
+                const comboBonus = Math.floor(points * (this.combo - 1) * CONFIG.gameplay.comboMultiplier);
+                const totalPoints = points + comboBonus;
+                this.score += totalPoints;
+                return totalPoints;
+            }
+
+            subtractScore(points) {
+                this.score = Math.max(0, this.score - points);
+            }
+
+            incrementCombo() {
+                this.combo++;
+                this.maxCombo = Math.max(this.maxCombo, this.combo);
+                this.lastCorrectTime = Date.now();
+            }
+
+            resetCombo() {
+                this.combo = 1;
+            }
+
+            checkComboTimeout() {
+                if (Date.now() - this.lastCorrectTime > CONFIG.gameplay.comboTimeWindow) {
+                    this.resetCombo();
+                }
+            }
+
+            useHint() {
+                if (this.hintsRemaining > 0 && this.score >= this.currentHintCost) {
+                    this.hintsRemaining--;
+                    this.hintsUsed++;
+                    this.subtractScore(this.currentHintCost);
+                    this.currentHintCost = Math.floor(this.currentHintCost * CONFIG.gameplay.hintCostMultiplier);
+                    return true;
+                }
+                return false;
+            }
+
+            getAccuracy() {
+                if (this.clicks === 0) return 100;
+                return Math.round((this.correctClicks / this.clicks) * 100);
+            }
+
+            reset() {
+                this.score = 0;
+                this.timer = 0;
+                this.combo = 1;
+                this.maxCombo = 1;
+                this.clicks = 0;
+                this.correctClicks = 0;
+                this.hintsUsed = 0;
+                this.hintsRemaining = CONFIG.gameplay.initialHints;
+                this.currentHintCost = CONFIG.gameplay.baseHintCost;
+                this.lastCorrectTime = Date.now();
+            }
+        }
+
+        // ============================================================================
+        // 4. QUẢN LÝ ĐỒ VẬT
+        // ============================================================================
+        class ObjectManager {
+            constructor(level) {
+                this.level = level;
+                this.objects = level.objects;
+                this.fakeObjects = level.fakeObjects;
+                this.spatialGrid = this.buildSpatialGrid();
+            }
+
+            /**
+             * Xây dựng lưới không gian để tối ưu hóa phát hiện va chạm
+             */
+            buildSpatialGrid() {
+                const grid = new Map();
+                const cellSize = 100;
+
+                const addToGrid = (obj, isFake = false) => {
+                    const bbox = obj.getBoundingBox ? obj.getBoundingBox() : this.getBBoxFromHitbox(obj.hitbox);
+                    const minCellX = Math.floor(bbox.minX / cellSize);
+                    const maxCellX = Math.floor(bbox.maxX / cellSize);
+                    const minCellY = Math.floor(bbox.minY / cellSize);
+                    const maxCellY = Math.floor(bbox.maxY / cellSize);
+
+                    for (let x = minCellX; x <= maxCellX; x++) {
+                        for (let y = minCellY; y <= maxCellY; y++) {
+                            const key = `${x},${y}`;
+                            if (!grid.has(key)) {
+                                grid.set(key, { real: [], fake: [] });
+                            }
+                            if (isFake) {
+                                grid.get(key).fake.push(obj);
+                            } else {
+                                grid.get(key).real.push(obj);
+                            }
+                        }
+                    }
+                };
+
+                this.objects.forEach(obj => addToGrid(obj, false));
+                this.fakeObjects.forEach(obj => addToGrid(obj, true));
+
+                return grid;
+            }
+
+            getBBoxFromHitbox(hitbox) {
+                const xs = hitbox.map(p => p.x);
+                const ys = hitbox.map(p => p.y);
+                return {
+                    minX: Math.min(...xs),
+                    maxX: Math.max(...xs),
+                    minY: Math.min(...ys),
+                    maxY: Math.max(...ys)
+                };
+            }
+
+            /**
+             * Tìm đồ vật tại vị trí click (tối ưu bằng lưới không gian)
+             */
+            findObjectAt(x, y) {
+                const cellSize = 100;
+                const cellX = Math.floor(x / cellSize);
+                const cellY = Math.floor(y / cellSize);
+                const key = `${cellX},${cellY}`;
+
+                const cell = this.spatialGrid.get(key);
+                if (!cell) return null;
+
+                // Kiểm tra đồ vật thật trước
+                for (const obj of cell.real) {
+                    if (!obj.found && obj.visible && obj.containsPoint(x, y)) {
+                        return { type: 'real', object: obj };
+                    }
+                }
+
+                // Kiểm tra đồ vật giả
+                for (const obj of cell.fake) {
+                    if (obj.containsPoint(x, y)) {
+                        return { type: 'fake', object: obj };
+                    }
+                }
+
+                return null;
+            }
+
+            /**
+             * Kiểm tra và cập nhật điều kiện hiển thị
+             */
+            updateRevealConditions(foundObjectId) {
+                this.objects.forEach(obj => {
+                    if (!obj.visible && obj.revealCondition) {
+                        if (obj.revealCondition.type === 'afterFind' && 
+                            obj.revealCondition.objectId === foundObjectId) {
+                            obj.visible = true;
+                        }
+                    }
+                });
+            }
+
+            getRandomUnfoundObject() {
+                const unfound = this.objects.filter(obj => !obj.found && obj.visible);
+                if (unfound.length === 0) return null;
+                return unfound[Math.floor(Math.random() * unfound.length)];
+            }
+
+            getObjectById(id) {
+                return this.objects.find(obj => obj.id === id);
+            }
+        }
+
+        // ============================================================================
+        // 5. BỘ RENDER
+        // ============================================================================
+        class RenderEngine {
+            constructor(canvas) {
+                this.canvas = canvas;
+                this.ctx = canvas.getContext('2d', { alpha: false });
+                this.backgroundImage = null;
+                this.viewTransform = {
+                    offsetX: 0,
+                    offsetY: 0,
+                    scale: 1
+                };
+                this.layers = {};
+                CONFIG.rendering.layers.forEach(layer => {
+                    this.layers[layer] = [];
+                });
+            }
+
+            async loadBackground(imageSrc) {
+                return new Promise((resolve, reject) => {
+                    console.log('🖼️ Starting to load background image...');
+                    console.log('📏 Image source length:', imageSrc ? imageSrc.length : 0);
+                    
+                    const img = new Image();
+                    
+                    img.onload = () => {
+                        console.log('✅ Image loaded successfully!');
+                        console.log('📐 Image dimensions:', img.width, 'x', img.height);
+                        this.backgroundImage = img;
+                        this.fitCanvasToImage(img);
+                        resolve(img);
+                    };
+                    
+                    img.onerror = (e) => {
+                        console.error('❌ Failed to load image:', e);
+                        console.error('Image src type:', typeof imageSrc);
+                        console.error('Image src starts with:', imageSrc ? imageSrc.substring(0, 100) : 'null');
+                        reject(new Error('Failed to load background image'));
+                    };
+                    
+                    // Set src after handlers are attached
+                    img.src = imageSrc;
+                    console.log('🔄 Image src set, waiting for load...');
+                });
+            }
+
+            fitCanvasToImage(img) {
+                const containerWidth = window.innerWidth;
+                const containerHeight = window.innerHeight;
+                const imageAspect = img.width / img.height;
+                const containerAspect = containerWidth / containerHeight;
+
+                console.log('📐 Container:', containerWidth, 'x', containerHeight);
+                console.log('📸 Image:', img.width, 'x', img.height);
+                console.log('📊 Aspect ratios - Image:', imageAspect.toFixed(2), 'Container:', containerAspect.toFixed(2));
+
+                if (containerAspect > imageAspect) {
+                    this.canvas.height = containerHeight * 0.9; // 90% of screen height
+                    this.canvas.width = this.canvas.height * imageAspect;
+                } else {
+                    this.canvas.width = containerWidth * 0.9; // 90% of screen width
+                    this.canvas.height = this.canvas.width / imageAspect;
+                }
+
+                // Ensure minimum size
+                const minSize = 400;
+                if (this.canvas.width < minSize) {
+                    this.canvas.width = minSize;
+                    this.canvas.height = minSize / imageAspect;
+                }
+
+                console.log('🎨 Canvas set to:', this.canvas.width, 'x', this.canvas.height);
+                this.viewTransform.scale = this.canvas.width / img.width;
+                console.log('🔍 Scale factor:', this.viewTransform.scale.toFixed(3));
+            }
+
+            render(objects, debugMode, highContrast, hintObject = null) {
+                this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+
+                // Fallback background color
+                this.ctx.fillStyle = '#2d3748';
+                this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+
+                // Lớp 1: Nền
+                if (this.backgroundImage) {
+                    this.ctx.save();
+                    if (highContrast) {
+                        this.ctx.filter = 'contrast(150%) saturate(80%)';
+                    }
+                    
+                    try {
+                        this.ctx.drawImage(this.backgroundImage, 0, 0, this.canvas.width, this.canvas.height);
+                        console.log('🖼️ Background drawn successfully');
+                    } catch (e) {
+                        console.error('❌ Failed to draw background:', e);
+                        // Draw error indicator
+                        this.ctx.fillStyle = '#ff6b6b';
+                        this.ctx.font = '20px Arial';
+                        this.ctx.textAlign = 'center';
+                        this.ctx.fillText('⚠️ Lỗi hiển thị ảnh nền', this.canvas.width / 2, this.canvas.height / 2);
+                    }
+                    
+                    this.ctx.restore();
+                } else {
+                    // No background image loaded
+                    console.warn('⚠️ No background image loaded yet');
+                    this.ctx.fillStyle = '#ffffff';
+                    this.ctx.font = '18px Arial';
+                    this.ctx.textAlign = 'center';
+                    this.ctx.fillText('⏳ Đang tải ảnh nền...', this.canvas.width / 2, this.canvas.height / 2);
+                }
+
+                // Lớp 2: Trang trí (dự phòng cho tương lai)
+
+                // Lớp 3: Đồ vật tương tác (chế độ debug)
+                if (debugMode) {
+                    this.renderDebugHitboxes(objects);
+                }
+
+                // Lớp 4: Hiệu ứng (gợi ý, làm nổi bật)
+                if (hintObject) {
+                    this.renderHint(hintObject);
+                }
+            }
+
+            renderDebugHitboxes(objects) {
+                this.ctx.save();
+
+                objects.forEach(obj => {
+                    if (obj.found) {
+                        this.ctx.strokeStyle = 'rgba(0, 255, 136, 0.6)';
+                        this.ctx.fillStyle = 'rgba(0, 255, 136, 0.1)';
+                    } else if (!obj.visible) {
+                        this.ctx.strokeStyle = 'rgba(128, 128, 128, 0.4)';
+                        this.ctx.fillStyle = 'rgba(128, 128, 128, 0.05)';
+                    } else {
+                        this.ctx.strokeStyle = 'rgba(0, 212, 255, 0.8)';
+                        this.ctx.fillStyle = 'rgba(0, 212, 255, 0.2)';
+                    }
+
+                    this.ctx.lineWidth = 2;
+                    this.ctx.beginPath();
+                    const firstPoint = this.worldToScreen(obj.hitbox[0]);
+                    this.ctx.moveTo(firstPoint.x, firstPoint.y);
+
+                    for (let i = 1; i < obj.hitbox.length; i++) {
+                        const point = this.worldToScreen(obj.hitbox[i]);
+                        this.ctx.lineTo(point.x, point.y);
+                    }
+                    this.ctx.closePath();
+                    this.ctx.fill();
+                    this.ctx.stroke();
+
+                    // Vẽ tên đồ vật
+                    const bbox = obj.getBoundingBox();
+                    const center = this.worldToScreen({
+                        x: (bbox.minX + bbox.maxX) / 2,
+                        y: (bbox.minY + bbox.maxY) / 2
+                    });
+
+                    this.ctx.fillStyle = '#fff';
+                    this.ctx.font = '12px monospace';
+                    this.ctx.textAlign = 'center';
+                    this.ctx.fillText(obj.logicalName, center.x, center.y);
+                });
+
+                this.ctx.restore();
+            }
+
+            renderHint(obj) {
+                this.ctx.save();
+                
+                const bbox = obj.getBoundingBox();
+                const centerX = (bbox.minX + bbox.maxX) / 2;
+                const centerY = (bbox.minY + bbox.maxY) / 2;
+                const radius = Math.max(bbox.maxX - bbox.minX, bbox.maxY - bbox.minY) / 2 + 50;
+
+                const screenCenter = this.worldToScreen({ x: centerX, y: centerY });
+                const screenRadius = radius * this.viewTransform.scale;
+
+                const gradient = this.ctx.createRadialGradient(
+                    screenCenter.x, screenCenter.y, 0,
+                    screenCenter.x, screenCenter.y, screenRadius
+                );
+                gradient.addColorStop(0, 'rgba(255, 215, 0, 0.4)');
+                gradient.addColorStop(0.5, 'rgba(255, 215, 0, 0.2)');
+                gradient.addColorStop(1, 'rgba(255, 215, 0, 0)');
+
+                this.ctx.fillStyle = gradient;
+                this.ctx.beginPath();
+                this.ctx.arc(screenCenter.x, screenCenter.y, screenRadius, 0, Math.PI * 2);
+                this.ctx.fill();
+
+                this.ctx.restore();
+            }
+
+            worldToScreen(worldPos) {
+                return {
+                    x: (worldPos.x * this.viewTransform.scale) + this.viewTransform.offsetX,
+                    y: (worldPos.y * this.viewTransform.scale) + this.viewTransform.offsetY
+                };
+            }
+
+            screenToWorld(screenPos) {
+                return {
+                    x: (screenPos.x - this.viewTransform.offsetX) / this.viewTransform.scale,
+                    y: (screenPos.y - this.viewTransform.offsetY) / this.viewTransform.scale
+                };
+            }
+        }
+
+        // ============================================================================
+        // 6. XỬ LÝ ĐẦU VÀO
+        // ============================================================================
+        class InputHandler {
+            constructor(canvas, onClickCallback) {
+                this.canvas = canvas;
+                this.onClickCallback = onClickCallback;
+                this.setupListeners();
+            }
+
+            setupListeners() {
+                this.canvas.addEventListener('click', (e) => {
+                    const rect = this.canvas.getBoundingClientRect();
+                    const x = e.clientX - rect.left;
+                    const y = e.clientY - rect.top;
+                    this.onClickCallback(x, y);
+                });
+
+                this.canvas.addEventListener('wheel', (e) => {
+                    e.preventDefault();
+                    // Chức năng zoom có thể thêm ở đây
+                });
+            }
+
+            getCanvasPosition(event) {
+                const rect = this.canvas.getBoundingClientRect();
+                return {
+                    x: event.clientX - rect.left,
+                    y: event.clientY - rect.top
+                };
+            }
+        }
+
+        // ============================================================================
+        // 7. QUẢN LÝ GIAO DIỆN
+        // ============================================================================
+        class UIManager {
+            constructor() {
+                this.elements = {
+                    score: document.getElementById('score'),
+                    timer: document.getElementById('timer'),
+                    combo: document.getElementById('combo'),
+                    hintsLeft: document.getElementById('hintsLeft'),
+                    objectsContainer: document.getElementById('objectsContainer'),
+                    feedback: document.getElementById('feedback'),
+                    comboDisplay: document.getElementById('comboDisplay'),
+                    progressBar: document.getElementById('progressBar'),
+                    levelComplete: document.getElementById('levelComplete'),
+                    finalScore: document.getElementById('finalScore'),
+                    finalTime: document.getElementById('finalTime'),
+                    accuracy: document.getElementById('accuracy'),
+                    maxCombo: document.getElementById('maxCombo'),
+                    hintBtn: document.getElementById('hintBtn'),
+                    levelIndicator: document.getElementById('levelIndicator')
+                };
+            }
+
+            updateLevelIndicator(current, total, levelName) {
+                if (this.elements.levelIndicator) {
+                    this.elements.levelIndicator.textContent = `Màn ${current}/${total}: ${levelName}`;
+                }
+            }
+
+            updateScore(score) {
+                this.elements.score.textContent = score;
+                this.elements.score.classList.add('pulse');
+                setTimeout(() => this.elements.score.classList.remove('pulse'), 500);
+            }
+
+            updateTimer(seconds) {
+                const mins = Math.floor(seconds / 60);
+                const secs = seconds % 60;
+                this.elements.timer.textContent = `${mins}:${secs.toString().padStart(2, '0')}`;
+            }
+
+            updateCombo(combo) {
+                this.elements.combo.textContent = `×${combo}`;
+                if (combo > 1) {
+                    this.elements.comboDisplay.textContent = `COMBO ×${combo}!`;
+                    this.elements.comboDisplay.classList.add('show');
+                    setTimeout(() => {
+                        this.elements.comboDisplay.classList.remove('show');
+                    }, 1000);
+                }
+            }
+
+            updateHints(hints, cost) {
+                this.elements.hintsLeft.textContent = hints;
+                this.elements.hintBtn.textContent = `Dùng gợi ý (Chi phí: ${cost})`;
+            }
+
+            updateObjectsList(objects) {
+                this.elements.objectsContainer.innerHTML = '';
+                objects.forEach((obj, index) => {
+                    const div = document.createElement('div');
+                    div.className = 'object-item';
+                    div.textContent = obj.hintDescription;
+                    if (obj.found) {
+                        div.classList.add('found');
+                    }
+                    if (index === 0 && !obj.found) {
+                        div.classList.add('active');
+                    }
+                    this.elements.objectsContainer.appendChild(div);
+                });
+            }
+
+            updateProgress(found, total) {
+                const percentage = (found / total) * 100;
+                this.elements.progressBar.style.width = `${percentage}%`;
+            }
+
+            showFeedback(text, type) {
+                this.elements.feedback.textContent = text;
+                this.elements.feedback.className = `show ${type}`;
+                setTimeout(() => {
+                    this.elements.feedback.classList.remove('show');
+                }, CONFIG.gameplay.feedbackDuration);
+            }
+
+            showLevelComplete(stats) {
+                this.elements.finalScore.textContent = stats.score;
+                this.elements.finalTime.textContent = stats.time;
+                this.elements.accuracy.textContent = stats.accuracy + '%';
+                this.elements.maxCombo.textContent = '×' + stats.maxCombo;
+                
+                // Hiển thị mã giảm giá theo màn
+                const discountDisplay = document.getElementById('discountCode');
+                if (discountDisplay && stats.discountCode) {
+                    discountDisplay.style.display = 'block';
+                    discountDisplay.querySelector('.discount-percentage').textContent = stats.discountCode.percentage;
+                    discountDisplay.querySelector('.discount-code-text').textContent = stats.discountCode.code;
+                } else if (discountDisplay) {
+                    discountDisplay.style.display = 'none';
+                }
+                
+                // Cập nhật text nút tùy theo màn cuối hay không
+                const nextBtn = document.getElementById('nextLevelBtn');
+                if (stats.isLastLevel) {
+                    nextBtn.textContent = 'Hoàn thành tất cả! 🎉';
+                } else {
+                    nextBtn.textContent = `Màn ${stats.levelNumber + 1}/${stats.totalLevels} ➜`;
+                }
+                
+                this.elements.levelComplete.classList.add('show');
+            }
+
+            hideLevelComplete() {
+                this.elements.levelComplete.classList.remove('show');
+            }
+        }
+
+        // ============================================================================
+        // 8. BỘ MÁY TRÒ CHƠI - BỘ ĐIỀU KHIỂN CHÍNH
+        // ============================================================================
+        class GameEngine {
+            constructor() {
+                this.canvas = document.getElementById('gameCanvas');
+                this.stateManager = new GameStateManager();
+                this.renderEngine = new RenderEngine(this.canvas);
+                this.uiManager = new UIManager();
+                this.objectManager = null;
+                this.inputHandler = null;
+                this.levelData = null;
+                this.timerInterval = null;
+                this.hintTimeout = null;
+                this.currentHintObject = null;
+                this.levelProgress = new LevelProgressManager();
+
+                this.setupControls();
+                this.setupAccessibility();
+            }
+
+            async loadLevel(levelConfig) {
+                this.stateManager.setState('loading');
+                this.stateManager.reset();
+
+                // Show loading message
+                const loadingMsg = document.createElement('div');
+                loadingMsg.id = 'loadingMessage';
+                loadingMsg.style.cssText = `
+                    position: fixed;
+                    top: 50%;
+                    left: 50%;
+                    transform: translate(-50%, -50%);
+                    background: rgba(0, 0, 0, 0.9);
+                    color: white;
+                    padding: 30px 50px;
+                    border-radius: 15px;
+                    font-size: 20px;
+                    z-index: 10000;
+                    text-align: center;
+                `;
+                loadingMsg.innerHTML = '⏳ Đang tải ảnh nền...<br><small style="font-size:14px; color:#888;">Vui lòng đợi</small>';
+                document.body.appendChild(loadingMsg);
+
+                try {
+                    console.log('🎮 Loading level:', levelConfig.name);
+                    const level = new Level(levelConfig);
+                    this.levelData = level;
+                    this.stateManager.currentLevel = level;
+
+                    console.log('📸 Loading background image...');
+                    await this.renderEngine.loadBackground(level.backgroundImage);
+                    console.log('✅ Background loaded');
+
+                    this.objectManager = new ObjectManager(level);
+                    this.inputHandler = new InputHandler(this.canvas, (x, y) => this.handleClick(x, y));
+
+                    // Cập nhật UI
+                    const progress = this.levelProgress.getLevelProgress();
+                    this.uiManager.updateLevelIndicator(progress.current, progress.total, level.name);
+                    this.uiManager.updateObjectsList(level.objects);
+                    this.uiManager.updateProgress(0, level.getTotalCount());
+                    this.uiManager.updateHints(this.stateManager.hintsRemaining, this.stateManager.currentHintCost);
+
+                    // Remove loading message
+                    loadingMsg.remove();
+
+                    this.startGameLoop();
+                    this.startTimer();
+                    this.stateManager.setState('playing');
+                    
+                    console.log('🎉 Level ready to play!');
+                } catch (error) {
+                    console.error('❌ Không thể tải màn chơi:', error);
+                    loadingMsg.innerHTML = `
+                        ⚠️ Lỗi khi tải game<br>
+                        <small style="font-size:14px; color:#ff6b6b;">${error.message}</small><br>
+                        <button onclick="location.reload()" style="margin-top:15px; padding:10px 20px; font-size:16px; cursor:pointer;">
+                            🔄 Tải lại trang
+                        </button>
+                    `;
+                    throw error;
+                }
+            }
+
+            startGameLoop() {
+                const loop = () => {
+                    if (this.stateManager.state === 'playing') {
+                        this.update();
+                        this.render();
+                    }
+                    requestAnimationFrame(loop);
+                };
+                loop();
+            }
+
+            update() {
+                this.stateManager.checkComboTimeout();
+            }
+
+            render() {
+                this.renderEngine.render(
+                    this.levelData.objects,
+                    this.stateManager.debugMode,
+                    this.stateManager.accessibility.highContrast,
+                    this.currentHintObject
+                );
+            }
+
+            handleClick(x, y) {
+                if (this.stateManager.state !== 'playing') return;
+
+                this.stateManager.clicks++;
+                const worldPos = this.renderEngine.screenToWorld({ x, y });
+                const result = this.objectManager.findObjectAt(worldPos.x, worldPos.y);
+
+                if (result && result.type === 'real') {
+                    this.handleCorrectClick(result.object);
+                } else if (result && result.type === 'fake') {
+                    this.handleFakeClick(result.object);
+                } else {
+                    this.handleMissClick();
+                }
+            }
+
+            handleCorrectClick(object) {
+                object.found = true;
+                this.stateManager.correctClicks++;
+                this.stateManager.incrementCombo();
+
+                const points = this.stateManager.addScore(object.scoreValue);
+                this.uiManager.updateScore(this.stateManager.score);
+                this.uiManager.updateCombo(this.stateManager.combo);
+                this.uiManager.showFeedback(`+${points}`, 'correct');
+
+                // Cập nhật điều kiện hiển thị
+                this.objectManager.updateRevealConditions(object.id);
+
+                // Cập nhật giao diện
+                this.uiManager.updateObjectsList(this.levelData.objects);
+                this.uiManager.updateProgress(
+                    this.levelData.getFoundCount(),
+                    this.levelData.getTotalCount()
+                );
+
+                // Kiểm tra hoàn thành màn chơi
+                if (this.levelData.isComplete()) {
+                    this.completeLevel();
+                }
+            }
+
+            handleFakeClick(fakeObject) {
+                this.stateManager.resetCombo();
+                this.stateManager.subtractScore(fakeObject.penaltyValue);
+                this.uiManager.updateScore(this.stateManager.score);
+                this.uiManager.updateCombo(this.stateManager.combo);
+                this.uiManager.showFeedback(`-${fakeObject.penaltyValue}`, 'incorrect');
+            }
+
+            handleMissClick() {
+                this.stateManager.resetCombo();
+                this.stateManager.subtractScore(CONFIG.gameplay.misclickPenalty);
+                this.uiManager.updateScore(this.stateManager.score);
+                this.uiManager.updateCombo(this.stateManager.combo);
+                this.uiManager.showFeedback('Trượt!', 'incorrect');
+            }
+
+            useHint() {
+                if (this.stateManager.useHint()) {
+                    const randomObject = this.objectManager.getRandomUnfoundObject();
+                    if (randomObject) {
+                        this.currentHintObject = randomObject;
+                        this.uiManager.updateScore(this.stateManager.score);
+                        this.uiManager.updateHints(
+                            this.stateManager.hintsRemaining,
+                            this.stateManager.currentHintCost
+                        );
+
+                        if (this.hintTimeout) clearTimeout(this.hintTimeout);
+                        this.hintTimeout = setTimeout(() => {
+                            this.currentHintObject = null;
+                        }, CONFIG.gameplay.hintDuration);
+                    }
+                }
+            }
+
+            startTimer() {
+                this.timerInterval = setInterval(() => {
+                    if (this.stateManager.state === 'playing') {
+                        this.stateManager.timer++;
+                        this.uiManager.updateTimer(this.stateManager.timer);
+                    }
+                }, 1000);
+            }
+
+            stopTimer() {
+                if (this.timerInterval) {
+                    clearInterval(this.timerInterval);
+                    this.timerInterval = null;
+                }
+            }
+
+            pauseGame() {
+                if (this.stateManager.state === 'playing') {
+                    this.stateManager.setState('paused');
+                    document.getElementById('pauseBtn').textContent = 'Tiếp tục';
+                } else if (this.stateManager.state === 'paused') {
+                    this.stateManager.setState('playing');
+                    document.getElementById('pauseBtn').textContent = 'Tạm dừng';
+                }
+            }
+
+            restartLevel() {
+                this.stopTimer();
+                if (this.levelData) {
+                    this.loadLevel(this.levelData);
+                }
+            }
+
+            completeLevel() {
+                this.stateManager.setState('complete');
+                this.stopTimer();
+
+                const progress = this.levelProgress.getLevelProgress();
+                
+                // Tạo mã giảm giá dựa trên màn chơi
+                let discountCode = null;
+                const levelNumber = progress.current;
+                
+                if (levelNumber === 1) {
+                    discountCode = {
+                        percentage: '10%',
+                        code: 'GAME10-' + this.generateRandomCode()
+                    };
+                } else if (levelNumber === 2) {
+                    discountCode = {
+                        percentage: '20%',
+                        code: 'GAME20-' + this.generateRandomCode()
+                    };
+                } else if (levelNumber === 3) {
+                    discountCode = {
+                        percentage: '30%',
+                        code: 'GAME30-' + this.generateRandomCode()
+                    };
+                }
+                
+                // Lưu mã vào danh sách
+                if (discountCode) {
+                    this.levelProgress.addDiscountCode(discountCode);
+                }
+                
+                const stats = {
+                    score: this.stateManager.score,
+                    time: this.formatTime(this.stateManager.timer),
+                    accuracy: this.stateManager.getAccuracy(),
+                    maxCombo: this.stateManager.maxCombo,
+                    levelNumber: progress.current,
+                    totalLevels: progress.total,
+                    isLastLevel: this.levelProgress.isLastLevel(),
+                    discountCode: discountCode
+                };
+
+                // Nếu là màn cuối, hiển thị màn hình chúc mừng đặc biệt
+                if (this.levelProgress.isLastLevel()) {
+                    this.showFinalCongratulations();
+                } else {
+                    this.uiManager.showLevelComplete(stats);
+                }
+            }
+
+            showFinalCongratulations() {
+                // Ẩn màn hình hoàn thành thông thường
+                document.getElementById('levelComplete').classList.remove('show');
+                
+                // Hiển thị màn hình chúc mừng cuối cùng
+                const finalScreen = document.getElementById('finalCongratulations');
+                finalScreen.classList.add('show');
+                
+                // Hiển thị tất cả mã đã nhận
+                const allCodes = this.levelProgress.getAllCodes();
+                const codesContainer = document.getElementById('allDiscountCodes');
+                codesContainer.innerHTML = '';
+                
+                allCodes.forEach((code, index) => {
+                    const codeDiv = document.createElement('div');
+                    codeDiv.className = 'final-code-item';
+                    codeDiv.innerHTML = `
+                        <div class="final-code-level">Màn ${index + 1}</div>
+                        <div class="final-code-percent">${code.percentage}</div>
+                        <div class="final-code-value">${code.code}</div>
+                        <button class="copy-final-code-btn" onclick="copyFinalCode('${code.code}', this)">📋 Copy</button>
+                    `;
+                    codesContainer.appendChild(codeDiv);
+                });
+            }
+
+            generateRandomCode() {
+                const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+                let code = '';
+                for (let i = 0; i < 6; i++) {
+                    code += chars.charAt(Math.floor(Math.random() * chars.length));
+                }
+                return code;
+            }
+
+            formatTime(seconds) {
+                const mins = Math.floor(seconds / 60);
+                const secs = seconds % 60;
+                return `${mins}:${secs.toString().padStart(2, '0')}`;
+            }
+
+            setupControls() {
+                document.getElementById('hintBtn').addEventListener('click', () => this.useHint());
+                document.getElementById('pauseBtn').addEventListener('click', () => this.pauseGame());
+                document.getElementById('restartBtn').addEventListener('click', () => this.restartLevel());
+                document.getElementById('nextLevelBtn').addEventListener('click', () => {
+                    this.uiManager.hideLevelComplete();
+                    
+                    if (this.levelProgress.isLastLevel()) {
+                        // Nếu là màn cuối, quay lại màn đầu
+                        alert('🎉 Chúc mừng! Bạn đã hoàn thành tất cả các màn!\n\nGame sẽ bắt đầu lại từ đầu.');
+                        this.levelProgress.reset();
+                        const firstLevel = this.levelProgress.getCurrentLevel();
+                        this.loadLevel(firstLevel);
+                    } else {
+                        // Chuyển sang màn tiếp theo
+                        const nextLevel = this.levelProgress.goToNextLevel();
+                        if (nextLevel) {
+                            this.loadLevel(nextLevel);
+                        }
+                    }
+                });
+            }
+
+            setupAccessibility() {
+                document.getElementById('highContrastToggle').addEventListener('change', (e) => {
+                    this.stateManager.accessibility.highContrast = e.target.checked;
+                });
+
+                document.getElementById('reducedDeceptionToggle').addEventListener('change', (e) => {
+                    this.stateManager.accessibility.reducedDeception = e.target.checked;
+                });
+
+                document.getElementById('debugToggle').addEventListener('change', (e) => {
+                    this.stateManager.debugMode = e.target.checked;
+                });
+            }
+        }
+
+        // ============================================================================
+        // 9. DỮ LIỆU MÀN CHƠI - CẤU HÌNH NHIỀU MÀN
+        // ============================================================================
+        
+        // Danh sách tất cả các màn chơi
+        const TAT_CA_MAN_CHOI = [];
+        
+        const MAN_CHOI_1 = {
+            id: 'level_001',
+            name: 'Phòng Đọc Sách Ấm Cúng',
+            difficulty: 'easy',
+            backgroundImage: './background.jpg',
+            objects: [
+                {
+                    id: 'obj_001',
+                    logicalName: 'chia_khoa',
+                    visualDescription: 'Chìa khóa vàng',
+                    hintDescription: 'Chiếc chìa khóa vàng trên thảm',
+                    difficultyLevel: 1,
+                    scoreValue: 100,
+                    penaltyOnMistake: 10,
+                    hitbox: [
+                        {x: 330, y: 481}, {x: 388, y: 481}, {x: 388, y: 509}, {x: 330, y: 509}
+                    ],
+                    layer: 'interactive'
+                },
+                {
+                    id: 'obj_002',
+                    logicalName: 'meo',
+                    visualDescription: 'Mèo trắng',
+                    hintDescription: 'Chú mèo trắng dễ thương trên bàn',
+                    difficultyLevel: 1,
+                    scoreValue: 100,
+                    penaltyOnMistake: 10,
+                    hitbox: [
+                        {x: 844, y: 311}, {x: 912, y: 311}, {x: 912, y: 379}, {x: 844, y: 379}
+                    ],
+                    layer: 'interactive'
+                },
+                {
+                    id: 'obj_003',
+                    logicalName: 'den_ban',
+                    visualDescription: 'Đèn bàn',
+                    hintDescription: 'Chiếc đèn bàn màu vàng',
+                    difficultyLevel: 2,
+                    scoreValue: 120,
+                    penaltyOnMistake: 10,
+                    hitbox: [
+                        {x: 115, y: 106}, {x: 165, y: 106}, {x: 165, y: 176}, {x: 115, y: 176}
+                    ],
+                    layer: 'interactive'
+                },
+                {
+                    id: 'obj_004',
+                    logicalName: 'tach_tra',
+                    visualDescription: 'Tách trà',
+                    hintDescription: 'Tách trà trắng trên bàn',
+                    difficultyLevel: 2,
+                    scoreValue: 120,
+                    penaltyOnMistake: 10,
+                    hitbox: [
+                        {x: 238, y: 232}, {x: 276, y: 232}, {x: 276, y: 264}, {x: 238, y: 264}
+                    ],
+                    layer: 'interactive'
+                },
+                {
+                    id: 'obj_005',
+                    logicalName: 'cay_canh',
+                    visualDescription: 'Cây cảnh',
+                    hintDescription: 'Chậu cây xanh lớn',
+                    difficultyLevel: 2,
+                    scoreValue: 110,
+                    penaltyOnMistake: 10,
+                    hitbox: [
+                        {x: 36, y: 304}, {x: 110, y: 304}, {x: 110, y: 414}, {x: 36, y: 414}
+                    ],
+                    layer: 'interactive'
+                },
+                {
+                    id: 'obj_006',
+                    logicalName: 'sach',
+                    visualDescription: 'Chồng sách',
+                    hintDescription: 'Những quyển sách xếp chồng',
+                    difficultyLevel: 3,
+                    scoreValue: 150,
+                    penaltyOnMistake: 15,
+                    hitbox: [
+                        {x: 346, y: 378}, {x: 394, y: 378}, {x: 394, y: 420}, {x: 346, y: 420}
+                    ],
+                    layer: 'interactive'
+                },
+                {
+                    id: 'obj_007',
+                    logicalName: 'goi_tua',
+                    visualDescription: 'Gối tựa cam',
+                    hintDescription: 'Chiếc gối màu cam trên ghế',
+                    difficultyLevel: 2,
+                    scoreValue: 120,
+                    penaltyOnMistake: 10,
+                    hitbox: [
+                        {x: 411, y: 190}, {x: 479, y: 190}, {x: 479, y: 242}, {x: 411, y: 242}
+                    ],
+                    layer: 'interactive'
+                },
+                {
+                    id: 'obj_008',
+                    logicalName: 'dong_ho',
+                    visualDescription: 'Đồng hồ',
+                    hintDescription: 'Chiếc đồng hồ tròn trên tủ',
+                    difficultyLevel: 4,
+                    scoreValue: 200,
+                    penaltyOnMistake: 15,
+                    hitbox: [
+                        {x: 637, y: 19}, {x: 677, y: 19}, {x: 677, y: 59}, {x: 637, y: 59}
+                    ],
+                    layer: 'interactive'
+                },
+                {
+                    id: 'obj_009',
+                    logicalName: 'cay_nho',
+                    visualDescription: 'Cây nhỏ',
+                    hintDescription: 'Chậu cây nhỏ dưới ghế',
+                    difficultyLevel: 3,
+                    scoreValue: 130,
+                    penaltyOnMistake: 10,
+                    hitbox: [
+                        {x: 563, y: 441}, {x: 621, y: 441}, {x: 621, y: 489}, {x: 563, y: 489}
+                    ],
+                    layer: 'interactive'
+                },
+                {
+                    id: 'obj_010',
+                    logicalName: 'chan',
+                    visualDescription: 'Chăn vàng',
+                    hintDescription: 'Chiếc chăn màu vàng trên ghế',
+                    difficultyLevel: 2,
+                    scoreValue: 110,
+                    penaltyOnMistake: 10,
+                    hitbox: [
+                        {x: 409, y: 235}, {x: 481, y: 235}, {x: 481, y: 297}, {x: 409, y: 297}
+                    ],
+                    layer: 'interactive'
+                }
+            ],
+            fakeObjects: [
+                {
+                    id: 'fake_001',
+                    hitbox: [
+                        {x: 200, y: 350}, {x: 270, y: 350}, {x: 270, y: 420}, {x: 200, y: 420}
+                    ],
+                    penaltyValue: 20
+                }
+            ],
+            timeLimit: null,
+            targetScore: 1200,
+            metadata: {
+                theme: 'am_cung',
+                setting: 'phong_doc_sach',
+                era: 'hien_dai'
+            }
+        };
+
+        const MAN_CHOI_2 = {
+            id: 'level_002',
+            name: 'Xưởng Cơ Khí Cổ',
+            difficulty: 'medium',
+            backgroundImage: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`
+                <svg width="1920" height="1080" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <linearGradient id="wallGrad2" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" style="stop-color:#4a4a4a;stop-opacity:1" />
+                            <stop offset="100%" style="stop-color:#2a2a2a;stop-opacity:1" />
+                        </linearGradient>
+                        <radialGradient id="light2" cx="50%" cy="20%">
+                            <stop offset="0%" style="stop-color:#ffd700;stop-opacity:0.2" />
+                            <stop offset="100%" style="stop-color:#4a4a4a;stop-opacity:0" />
+                        </radialGradient>
+                    </defs>
+                    
+                    <!-- Tường -->
+                    <rect width="1920" height="1080" fill="url(#wallGrad2)"/>
+                    <rect width="1920" height="1080" fill="url(#light2)"/>
+                    
+                    <!-- Bàn làm việc lớn -->
+                    <rect x="200" y="600" width="1500" height="400" fill="#3d2817" stroke="#1a120b" stroke-width="3"/>
+                    
+                    <!-- Đèn treo -->
+                    <rect x="950" y="50" width="20" height="200" fill="#333"/>
+                    <path d="M 880 250 L 1020 250 L 1000 220 L 900 220 Z" fill="#b8860b" opacity="0.9"/>
+                    <ellipse cx="950" cy="255" rx="80" ry="20" fill="#ffd700" opacity="0.3"/>
+                    
+                    <!-- Các công cụ trên bàn -->
+                    <!-- Búa -->
+                    <rect x="300" y="720" width="25" height="120" fill="#654321" transform="rotate(-30 312 780)"/>
+                    <rect x="300" y="690" width="60" height="40" fill="#8b8b8b"/>
+                    
+                    <!-- Cờ lê -->
+                    <path d="M 500 750 L 520 750 L 520 820 L 515 830 L 505 830 L 500 820 Z" fill="#a9a9a9"/>
+                    <rect x="495" y="740" width="30" height="15" fill="#a9a9a9"/>
+                    
+                    <!-- Tua vít -->
+                    <rect x="700" y="740" width="8" height="80" fill="#8b4513"/>
+                    <path d="M 704 820 L 710 825 L 698 825 Z" fill="#c0c0c0"/>
+                    
+                    <!-- Bánh răng lớn -->
+                    <circle cx="900" cy="780" r="60" fill="#696969" stroke="#404040" stroke-width="3"/>
+                    <circle cx="900" cy="780" r="25" fill="#404040"/>
+                    <rect x="870" y="720" width="60" height="10" fill="#696969"/>
+                    <rect x="870" y="840" width="60" height="10" fill="#696969"/>
+                    <rect x="840" y="750" width="10" height="60" fill="#696969"/>
+                    <rect x="950" y="750" width="10" height="60" fill="#696969"/>
+                    
+                    <!-- Bình dầu -->
+                    <ellipse cx="1100" cy="795" rx="20" ry="30" fill="#8b4513"/>
+                    <rect x="1115" y="770" width="8" height="30" fill="#8b4513"/>
+                    <path d="M 1123 775 L 1140 780 L 1123 785 Z" fill="#8b4513"/>
+                    
+                    <!-- Cuộn bản vẽ -->
+                    <rect x="1250" y="710" width="100" height="15" fill="#f4e7d7" transform="rotate(-15 1300 717)"/>
+                    <ellipse cx="1250" cy="717" rx="8" ry="8" fill="#d4c7b7"/>
+                    <ellipse cx="1350" cy="717" rx="8" ry="8" fill="#d4c7b7"/>
+                    
+                    <!-- La bàn -->
+                    <circle cx="1450" cy="760" r="30" fill="#b8860b" opacity="0.9"/>
+                    <circle cx="1450" cy="760" r="25" fill="#f5f5dc"/>
+                    <path d="M 1450 735 L 1455 760 L 1450 785 L 1445 760 Z" fill="#dc143c"/>
+                    
+                    <!-- Kính bảo hộ -->
+                    <ellipse cx="1600" cy="750" rx="50" ry="30" fill="#4a6fa5" opacity="0.5"/>
+                    <ellipse cx="1620" cy="750" rx="50" ry="30" fill="#4a6fa5" opacity="0.5"/>
+                    <path d="M 1570 750 L 1550 735 L 1530 750" stroke="#654321" stroke-width="3" fill="none"/>
+                    <path d="M 1670 750 L 1690 735 L 1710 750" stroke="#654321" stroke-width="3" fill="none"/>
+                    
+                    <!-- Giá công cụ treo tường -->
+                    <rect x="100" y="200" width="300" height="30" fill="#654321"/>
+                    <rect x="110" y="230" width="10" height="50" fill="#654321"/>
+                    <rect x="200" y="230" width="10" height="70" fill="#654321"/>
+                    <rect x="290" y="230" width="10" height="60" fill="#654321"/>
+                    <rect x="380" y="230" width="10" height="55" fill="#654321"/>
+                    
+                    <!-- Cửa sổ -->
+                    <rect x="1600" y="100" width="250" height="350" fill="#1a1a2e" stroke="#0f3460" stroke-width="4"/>
+                    <rect x="1610" y="110" width="110" height="160" fill="#2a2a4e" opacity="0.4"/>
+                    <rect x="1730" y="110" width="110" height="160" fill="#2a2a4e" opacity="0.4"/>
+                    <rect x="1610" y="280" width="110" height="160" fill="#2a2a4e" opacity="0.4"/>
+                    <rect x="1730" y="280" width="110" height="160" fill="#2a2a4e" opacity="0.4"/>
+                    
+                    <!-- Bóng đổ -->
+                    <ellipse cx="900" cy="950" rx="400" ry="50" fill="#000" opacity="0.3"/>
+                    <ellipse cx="1450" cy="950" rx="200" ry="30" fill="#000" opacity="0.3"/>
+                </svg>
+            `),
+            objects: [
+                {
+                    id: 'obj_201',
+                    logicalName: 'bua',
+                    visualDescription: 'Búa',
+                    hintDescription: 'Đập mọi thứ phẳng',
+                    difficultyLevel: 1,
+                    scoreValue: 100,
+                    penaltyOnMistake: 10,
+                    hitbox: [
+                        {x: 280, y: 680}, {x: 380, y: 680}, {x: 380, y: 750}, {x: 280, y: 750}
+                    ],
+                    layer: 'interactive'
+                },
+                {
+                    id: 'obj_202',
+                    logicalName: 'co_le',
+                    visualDescription: 'Cờ lê',
+                    hintDescription: 'Công cụ của thợ máy',
+                    difficultyLevel: 2,
+                    scoreValue: 120,
+                    penaltyOnMistake: 10,
+                    hitbox: [
+                        {x: 485, y: 735}, {x: 535, y: 735}, {x: 535, y: 835}, {x: 485, y: 835}
+                    ],
+                    layer: 'interactive'
+                },
+                {
+                    id: 'obj_203',
+                    logicalName: 'tua_vit',
+                    visualDescription: 'Tua vít',
+                    hintDescription: 'Xoay mọi thứ đúng hướng',
+                    difficultyLevel: 2,
+                    scoreValue: 110,
+                    penaltyOnMistake: 10,
+                    hitbox: [
+                        {x: 685, y: 735}, {x: 723, y: 735}, {x: 723, y: 830}, {x: 685, y: 830}
+                    ],
+                    layer: 'interactive'
+                },
+                {
+                    id: 'obj_204',
+                    logicalName: 'banh_rang',
+                    visualDescription: 'Bánh răng',
+                    hintDescription: 'Bộ phận cơ khí',
+                    difficultyLevel: 3,
+                    scoreValue: 150,
+                    penaltyOnMistake: 15,
+                    hitbox: [
+                        {x: 830, y: 710}, {x: 970, y: 710}, {x: 970, y: 850}, {x: 830, y: 850}
+                    ],
+                    layer: 'interactive'
+                },
+                {
+                    id: 'obj_205',
+                    logicalName: 'binh_dau',
+                    visualDescription: 'Bình dầu',
+                    hintDescription: 'Giữ máy móc trơn tru',
+                    difficultyLevel: 3,
+                    scoreValue: 140,
+                    penaltyOnMistake: 12,
+                    hitbox: [
+                        {x: 1070, y: 760}, {x: 1155, y: 760}, {x: 1155, y: 810}, {x: 1070, y: 810}
+                    ],
+                    layer: 'interactive'
+                },
+                {
+                    id: 'obj_206',
+                    logicalName: 'ban_ve',
+                    visualDescription: 'Bản vẽ',
+                    hintDescription: 'Kế hoạch phát minh',
+                    difficultyLevel: 4,
+                    scoreValue: 180,
+                    penaltyOnMistake: 15,
+                    hitbox: [
+                        {x: 1230, y: 695}, {x: 1370, y: 695}, {x: 1370, y: 740}, {x: 1230, y: 740}
+                    ],
+                    layer: 'interactive'
+                },
+                {
+                    id: 'obj_207',
+                    logicalName: 'la_ban_2',
+                    visualDescription: 'La bàn đồng',
+                    hintDescription: 'Định hướng chính xác',
+                    difficultyLevel: 3,
+                    scoreValue: 150,
+                    penaltyOnMistake: 12,
+                    hitbox: [
+                        {x: 1410, y: 720}, {x: 1490, y: 720}, {x: 1490, y: 800}, {x: 1410, y: 800}
+                    ],
+                    layer: 'interactive'
+                },
+                {
+                    id: 'obj_208',
+                    logicalName: 'kinh_bao_ho',
+                    visualDescription: 'Kính bảo hộ',
+                    hintDescription: 'Bảo vệ đôi mắt',
+                    difficultyLevel: 4,
+                    scoreValue: 200,
+                    penaltyOnMistake: 15,
+                    hitbox: [
+                        {x: 1520, y: 715}, {x: 1720, y: 715}, {x: 1720, y: 785}, {x: 1520, y: 785}
+                    ],
+                    layer: 'interactive'
+                }
+            ],
+            fakeObjects: [
+                {
+                    id: 'fake_201',
+                    hitbox: [
+                        {x: 550, y: 650}, {x: 650, y: 650}, {x: 650, y: 720}, {x: 550, y: 720}
+                    ],
+                    penaltyValue: 20
+                }
+            ],
+            timeLimit: null,
+            targetScore: 1200,
+            metadata: {
+                theme: 'co_khi',
+                setting: 'xuong',
+                era: '1920s'
+            }
+        };
+
+        const MAN_CHOI_3 = {
+            id: 'level_003',
+            name: 'Khu Vườn Nhiệm Màu',
+            difficulty: 'easy',
+            backgroundImage: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`
+                <svg width="1920" height="1080" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <linearGradient id="skyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" style="stop-color:#87ceeb;stop-opacity:1" />
+                            <stop offset="100%" style="stop-color:#98d8c8;stop-opacity:1" />
+                        </linearGradient>
+                    </defs>
+                    
+                    <!-- Bầu trời -->
+                    <rect width="1920" height="1080" fill="url(#skyGrad)"/>
+                    
+                    <!-- Mặt trời -->
+                    <circle cx="300" cy="200" r="80" fill="#ffd700" opacity="0.8"/>
+                    
+                    <!-- Đám mây -->
+                    <ellipse cx="500" cy="150" rx="60" ry="30" fill="#fff" opacity="0.7"/>
+                    <ellipse cx="540" cy="150" rx="50" ry="35" fill="#fff" opacity="0.7"/>
+                    <ellipse cx="1400" cy="180" rx="70" ry="40" fill="#fff" opacity="0.7"/>
+                    <ellipse cx="1450" cy="180" rx="60" ry="35" fill="#fff" opacity="0.7"/>
+                    
+                    <!-- Cỏ -->
+                    <rect x="0" y="700" width="1920" height="380" fill="#228b22"/>
+                    
+                    <!-- Cây lớn -->
+                    <rect x="150" y="300" width="80" height="400" fill="#654321"/>
+                    <ellipse cx="190" cy="250" rx="150" ry="180" fill="#228b22"/>
+                    <ellipse cx="180" cy="280" rx="130" ry="160" fill="#2e8b57"/>
+                    
+                    <!-- Hàng rào -->
+                    <rect x="800" y="600" width="10" height="120" fill="#8b4513"/>
+                    <rect x="900" y="600" width="10" height="120" fill="#8b4513"/>
+                    <rect x="1000" y="600" width="10" height="120" fill="#8b4513"/>
+                    <rect x="1100" y="600" width="10" height="120" fill="#8b4513"/>
+                    <rect x="1200" y="600" width="10" height="120" fill="#8b4513"/>
+                    <rect x="800" y="630" width="410" height="8" fill="#8b4513"/>
+                    <rect x="800" y="680" width="410" height="8" fill="#8b4513"/>
+                    
+                    <!-- Hoa -->
+                    <circle cx="400" cy="780" r="15" fill="#ff69b4"/>
+                    <circle cx="450" cy="790" r="18" fill="#ff1493"/>
+                    <circle cx="500" cy="775" r="16" fill="#ff69b4"/>
+                    
+                    <circle cx="1400" cy="800" r="17" fill="#ffd700"/>
+                    <circle cx="1450" cy="795" r="15" fill="#ffff00"/>
+                    <circle cx="1500" cy="805" r="19" fill="#ffd700"/>
+                    
+                    <!-- Bướm -->
+                    <ellipse cx="680" cy="450" rx="15" ry="10" fill="#ff69b4" transform="rotate(-20 680 450)"/>
+                    <ellipse cx="705" cy="450" rx="15" ry="10" fill="#ff69b4" transform="rotate(20 705 450)"/>
+                    <rect x="690" y="445" width="5" height="20" fill="#333"/>
+                    
+                    <!-- Bình tưới -->
+                    <path d="M 1600 850 L 1620 850 L 1620 920 L 1600 920 Z" fill="#4a6fa5"/>
+                    <ellipse cx="1610" cy="845" rx="15" ry="8" fill="#4a6fa5"/>
+                    <path d="M 1625 870 L 1660 860 L 1660 865 L 1625 875 Z" fill="#4a6fa5"/>
+                    
+                    <!-- Chú lùn vườn -->
+                    <ellipse cx="950" cy="920" rx="30" ry="15" fill="#654321"/>
+                    <path d="M 920 920 L 950 820 L 980 920 Z" fill="#dc143c"/>
+                    <circle cx="950" cy="850" r="25" fill="#ffd0b0"/>
+                    <circle cx="950" cy="840" r="30" fill="#ff0000"/>
+                    <circle cx="945" cy="845" r="3" fill="#000"/>
+                    <circle cx="955" cy="845" r="3" fill="#000"/>
+                    
+                    <!-- Kéo cắt cành -->
+                    <path d="M 600 880 L 605 880 L 610 920 L 605 920 Z" fill="#696969"/>
+                    <path d="M 595 880 L 600 880 L 595 920 L 590 920 Z" fill="#696969"/>
+                    <circle cx="600" cy="875" r="8" fill="#8b8b8b"/>
+                    
+                    <!-- Tổ chim trên cây -->
+                    <ellipse cx="220" cy="380" rx="35" ry="20" fill="#8b4513"/>
+                    <circle cx="215" cy="375" r="8" fill="#87ceeb"/>
+                    <circle cx="225" cy="375" r="8" fill="#87ceeb"/>
+                </svg>
+            `),
+            objects: [
+                {
+                    id: 'obj_301',
+                    logicalName: 'buom',
+                    visualDescription: 'Bướm hồng',
+                    hintDescription: 'Bay lượn nhẹ nhàng',
+                    difficultyLevel: 1,
+                    scoreValue: 80,
+                    penaltyOnMistake: 8,
+                    hitbox: [
+                        {x: 665, y: 440}, {x: 720, y: 440}, {x: 720, y: 470}, {x: 665, y: 470}
+                    ],
+                    layer: 'interactive'
+                },
+                {
+                    id: 'obj_302',
+                    logicalName: 'binh_tuoi',
+                    visualDescription: 'Bình tưới xanh',
+                    hintDescription: 'Tưới cây hàng ngày',
+                    difficultyLevel: 1,
+                    scoreValue: 90,
+                    penaltyOnMistake: 8,
+                    hitbox: [
+                        {x: 1595, y: 840}, {x: 1665, y: 840}, {x: 1665, y: 925}, {x: 1595, y: 925}
+                    ],
+                    layer: 'interactive'
+                },
+                {
+                    id: 'obj_303',
+                    logicalName: 'chu_lun',
+                    visualDescription: 'Chú lùn vườn',
+                    hintDescription: 'Người bảo vệ vườn',
+                    difficultyLevel: 2,
+                    scoreValue: 100,
+                    penaltyOnMistake: 10,
+                    hitbox: [
+                        {x: 920, y: 815}, {x: 980, y: 815}, {x: 980, y: 935}, {x: 920, y: 935}
+                    ],
+                    layer: 'interactive'
+                },
+                {
+                    id: 'obj_304',
+                    logicalName: 'keo_cat',
+                    visualDescription: 'Kéo cắt cành',
+                    hintDescription: 'Tỉa cành cây',
+                    difficultyLevel: 2,
+                    scoreValue: 110,
+                    penaltyOnMistake: 10,
+                    hitbox: [
+                        {x: 585, y: 870}, {x: 615, y: 870}, {x: 615, y: 925}, {x: 585, y: 925}
+                    ],
+                    layer: 'interactive'
+                },
+                {
+                    id: 'obj_305',
+                    logicalName: 'to_chim',
+                    visualDescription: 'Tổ chim với trứng',
+                    hintDescription: 'Nơi ấp trứng',
+                    difficultyLevel: 3,
+                    scoreValue: 130,
+                    penaltyOnMistake: 12,
+                    hitbox: [
+                        {x: 185, y: 360}, {x: 255, y: 360}, {x: 255, y: 395}, {x: 185, y: 395}
+                    ],
+                    layer: 'interactive'
+                }
+            ],
+            fakeObjects: [
+                {
+                    id: 'fake_301',
+                    hitbox: [
+                        {x: 1300, y: 750}, {x: 1350, y: 750}, {x: 1350, y: 800}, {x: 1300, y: 800}
+                    ],
+                    penaltyValue: 15
+                }
+            ],
+            timeLimit: null,
+            targetScore: 500,
+            metadata: {
+                theme: 'thien_nhien',
+                setting: 'vuon',
+                era: 'hien_tai'
+            }
+        };
+
+        // Thêm tất cả màn chơi vào danh sách
+        TAT_CA_MAN_CHOI.push(MAN_CHOI_1, MAN_CHOI_2, MAN_CHOI_3);
+
+        // ============================================================================
+        // 10. QUẢN LÝ TIẾN TRÌNH MÀN CHƠI
+        // ============================================================================
+        class LevelProgressManager {
+            constructor() {
+                this.currentLevelIndex = 0;
+                this.totalLevels = TAT_CA_MAN_CHOI.length;
+                this.completedLevels = [];
+                this.collectedCodes = []; // Lưu tất cả mã đã nhận
+            }
+
+            getCurrentLevel() {
+                return TAT_CA_MAN_CHOI[this.currentLevelIndex];
+            }
+
+            hasNextLevel() {
+                return this.currentLevelIndex < this.totalLevels - 1;
+            }
+
+            goToNextLevel() {
+                if (this.hasNextLevel()) {
+                    this.completedLevels.push(this.currentLevelIndex);
+                    this.currentLevelIndex++;
+                    return this.getCurrentLevel();
+                }
+                return null;
+            }
+
+            addDiscountCode(code) {
+                this.collectedCodes.push(code);
+            }
+
+            getAllCodes() {
+                return this.collectedCodes;
+            }
+
+            restartCurrentLevel() {
+                return this.getCurrentLevel();
+            }
+
+            goToLevel(index) {
+                if (index >= 0 && index < this.totalLevels) {
+                    this.currentLevelIndex = index;
+                    return this.getCurrentLevel();
+                }
+                return null;
+            }
+
+            getLevelProgress() {
+                return {
+                    current: this.currentLevelIndex + 1,
+                    total: this.totalLevels,
+                    percentage: Math.round(((this.currentLevelIndex + 1) / this.totalLevels) * 100)
+                };
+            }
+
+            isLastLevel() {
+                return this.currentLevelIndex === this.totalLevels - 1;
+            }
+
+            reset() {
+                this.currentLevelIndex = 0;
+                this.completedLevels = [];
+                this.collectedCodes = [];
+            }
+        }
+
+        // ============================================================================
+        // 11. KHỞI TẠO TRÒ CHƠI
+        // ============================================================================
+        
+        // Function copy mã giảm giá
+        function copyDiscountCode() {
+            const codeText = document.querySelector('.discount-code-text').textContent;
+            
+            // Copy vào clipboard
+            navigator.clipboard.writeText(codeText).then(() => {
+                const btn = document.querySelector('.copy-code-btn');
+                const originalText = btn.textContent;
+                btn.textContent = '✓ Đã copy!';
+                btn.style.background = '#00ff88';
+                
+                setTimeout(() => {
+                    btn.textContent = originalText;
+                    btn.style.background = '#00d4ff';
+                }, 2000);
+            }).catch(err => {
+                // Fallback cho trình duyệt cũ
+                const textarea = document.createElement('textarea');
+                textarea.value = codeText;
+                document.body.appendChild(textarea);
+                textarea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textarea);
+                
+                const btn = document.querySelector('.copy-code-btn');
+                const originalText = btn.textContent;
+                btn.textContent = '✓ Đã copy!';
+                btn.style.background = '#00ff88';
+                
+                setTimeout(() => {
+                    btn.textContent = originalText;
+                    btn.style.background = '#00d4ff';
+                }, 2000);
+            });
+        }
+
+        // Function copy mã từ màn hình cuối
+        function copyFinalCode(code, button) {
+            navigator.clipboard.writeText(code).then(() => {
+                const originalText = button.textContent;
+                button.textContent = '✓ Đã copy!';
+                button.style.background = '#00ff88';
+                
+                setTimeout(() => {
+                    button.textContent = originalText;
+                    button.style.background = '#00d4ff';
+                }, 2000);
+            }).catch(err => {
+                const textarea = document.createElement('textarea');
+                textarea.value = code;
+                document.body.appendChild(textarea);
+                textarea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textarea);
+                
+                const originalText = button.textContent;
+                button.textContent = '✓ Đã copy!';
+                button.style.background = '#00ff88';
+                
+                setTimeout(() => {
+                    button.textContent = originalText;
+                    button.style.background = '#00d4ff';
+                }, 2000);
+            });
+        }
+        
+        window.addEventListener('load', () => {
+            const game = new GameEngine();
+            const firstLevel = game.levelProgress.getCurrentLevel();
+            game.loadLevel(firstLevel);
+            
+            // Xử lý nút Chơi Lại
+            document.getElementById('playAgainBtn').addEventListener('click', () => {
+                document.getElementById('finalCongratulations').classList.remove('show');
+                game.levelProgress.reset();
+                const firstLevel = game.levelProgress.getCurrentLevel();
+                game.loadLevel(firstLevel);
+            });
+            
+            // Xử lý nút Kết Thúc
+            document.getElementById('closeGameBtn').addEventListener('click', () => {
+                if (confirm('Bạn có chắc muốn kết thúc game?\n\nLưu ý: Hãy nhớ copy các mã giảm giá trước khi đóng!')) {
+                    document.getElementById('finalCongratulations').classList.remove('show');
+                    game.levelProgress.reset();
+                    alert('Cảm ơn bạn đã chơi! Hẹn gặp lại! 👋');
+                    const firstLevel = game.levelProgress.getCurrentLevel();
+                    game.loadLevel(firstLevel);
+                }
+            });
+            
+            console.log('🎮 Trò chơi Tìm Đồ Vật đã tải thành công');
+            console.log(`📊 Tổng số màn: ${game.levelProgress.totalLevels}`);
+            console.log('📖 Điều khiển:');
+            console.log('  - Click vào đồ vật để tìm chúng');
+            console.log('  - Dùng gợi ý khi gặp khó khăn (tốn điểm)');
+            console.log('  - Xây dựng combo để nhận điểm thưởng');
+            console.log('  - Bật chế độ gỡ lỗi để xem các vùng hitbox');
+        });
+    </script>
+</body>
+</html>
